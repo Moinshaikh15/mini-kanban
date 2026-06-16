@@ -1,65 +1,151 @@
-import Image from "next/image";
+"use client";
+
+import { useEffect, useState } from "react";
+import api from "@/lib/api";
+import AddTask from "@/components/AddTask";
+import TaskCard from "@/components/TaskCard";
+import { Task } from "@/types/tasks";
 
 export default function Home() {
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string>("");
+
+  /**
+   * Fetches the tasks from the API
+   * @returns void
+   * @throws Error if the tasks cannot be fetched
+   */
+  const fetchTasks = async () => {
+    try {
+      setLoading(true);
+
+      const res = await api.get<Task[]>("/tasks");
+
+      setTasks(res.data);
+    } catch (error) {
+      setError("Failed to load tasks");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchTasks();
+  }, []);
+
+  /**
+   * Adds a task to the API
+   * @param title - The title of the task
+   * @returns void
+   * @throws Error if the task cannot be added
+   */
+  const addTask = async (title: string) => {
+    try {
+      const res = await api.post<Task>("/tasks", {
+        title,
+      });
+
+      setTasks((prev) => [...prev, res.data]);
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  /**
+   * Moves a task to a different status
+   * @param id - The id of the task
+   * @param status - The new status of the task
+   * @returns void
+   * @throws Error if the task cannot be moved
+   */
+
+  const moveTask = async (id: number, status: "todo" | "done") => {
+    try {
+      const res = await api.put<Task>(`/tasks/${id}`, {
+        status,
+      });
+
+      setTasks((prev) =>
+        prev.map((task) => (task.id === id ? res.data : task)),
+      );
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  /**
+   * Deletes a task
+   * @param id - The id of the task
+   * @returns void
+   * @throws Error if the task cannot be deleted
+   */
+
+  const deleteTask = async (id: number) => {
+    try {
+      await api.delete(`/tasks/${id}`);
+
+      setTasks((prev) => prev.filter((task) => task.id !== id));
+    } catch (error) {
+      console.error(error);
+    }
+  };
+
+  const todoTasks = tasks.filter((task) => task.status === "todo");
+
+  const doneTasks = tasks.filter((task) => task.status === "done");
+
+  if (loading) {
+    return <div className="p-10 text-center">Loading...</div>;
+  }
+
+  if (error) {
+    return <div className="p-10 text-center text-red-500">{error}</div>;
+  }
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-gray-100 p-8 text-black">
+      <div className="max-w-6xl mx-auto">
+        <h1 className="text-4xl font-bold mb-8 ">Mini Kanban Task Manager</h1>
+
+        <AddTask onAdd={addTask} />
+
+        <div className="grid md:grid-cols-2 gap-8">
+          <div>
+            <h2 className="text-2xl font-bold mb-4">To Do</h2>
+
+            {todoTasks.length === 0 ? (
+              <p className="text-gray-500">No tasks available</p>
+            ) : (
+              todoTasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onMove={moveTask}
+                  onDelete={deleteTask}
+                />
+              ))
+            )}
+          </div>
+
+          <div>
+            <h2 className="text-2xl font-bold mb-4">Done</h2>
+
+            {doneTasks.length === 0 ? (
+              <p className="text-gray-500">No tasks available</p>
+            ) : (
+              doneTasks.map((task) => (
+                <TaskCard
+                  key={task.id}
+                  task={task}
+                  onMove={moveTask}
+                  onDelete={deleteTask}
+                />
+              ))
+            )}
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }
